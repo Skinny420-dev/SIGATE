@@ -1,0 +1,157 @@
+# Manual de Usuario Completo e Instalación - Sistema SIGATE
+
+Este documento describe cómo **clonar, instalar y utilizar** la plataforma **SIGATE** (Sistema Integrado de Gestión Académica y Trámites Estudiantiles) del **Instituto Superior Tecnológico de Turismo y Patrimonio "Yavirac"**. La plataforma gestiona los flujos de Matrículas, Prácticas Pre-Profesionales, Suficiencia de Inglés y Titulación.
+
+---
+
+##  1. Cómo Clonar e Instalar el Proyecto
+
+### Requisitos Previos
+* **Git** instalado en el equipo.
+* **Docker** y **Docker Compose** (recomendado para levantar todos los servicios juntos).
+* **Node.js** y **npm** (en caso de ejecutar o compilar el frontend localmente).
+
+### Paso 1: Clonar el Repositorio desde GitHub
+Abre una terminal (PowerShell, CMD o Bash), ubícate en la carpeta donde deseas guardar el proyecto y ejecuta:
+
+```bash
+git clone https://github.com/Skinny420-dev/SIGATE.git
+cd SIGATE
+```
+
+> [!NOTE]
+> Si el repositorio es privado, Git solicitará iniciar sesión con tu cuenta de GitHub o ingresar un Personal Access Token (PAT) con permisos de lectura.
+
+### Paso 2: Revisar la Estructura y Variables de Entorno
+Dentro de la carpeta clonada encontrarás la estructura principal del proyecto:
+* `database/` — Scripts y configuración de la base de datos PostgreSQL.
+* `frontend/` — Aplicación web desarrollada en Next.js.
+* `docker-compose.yml` — Definición de contenedores del sistema.
+* `docker_guia_ejecucion.md` — Guía detallada de ejecución con Docker del repositorio.
+
+Antes de iniciar, verifica si existe el archivo `.env` en la raíz (si no fue incluido en Git por seguridad, créalo con las variables requeridas por `docker-compose.yml` y el frontend, tales como la conexión a PostgREST `NEXT_PUBLIC_POSTGREST_URL` / `POSTGREST_INTERNAL_URL`, que por defecto apuntan a `http://localhost:3005`).
+
+### Paso 3: Levantar la Plataforma
+Sigue las instrucciones específicas de `docker_guia_ejecucion.md` dentro del repositorio clonado. De forma estándar con Docker Compose:
+
+```bash
+docker compose up -d --build
+```
+
+Si deseas ejecutar o verificar el frontend manualmente en modo desarrollo o compilación:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Para validar compilación de producción:
+
+```bash
+npm run build
+```
+
+---
+
+##  2. Módulo de Autenticación y Acceso Seguro
+
+### Inicio de Sesión (Login)
+1. Accede a la URL principal de la aplicación (por ejemplo `http://localhost:3000/login`).
+2. Ingresa tus credenciales de acceso:
+   * **Correo Institucional:** Debe utilizar obligatoriamente el dominio `@yavirac.edu.ec` (ej. `marlon.vallejos@yavirac.edu.ec`).
+   * **Contraseña:** Digita tu clave asignada.
+3. Completa el **Captcha de Validación de Imágenes** (Turnstile):
+   * Haz clic en la casilla **"No soy un robot"**.
+   * Se abrirá una cuadrícula interactiva de 3x3 imágenes.
+   * Selecciona exactamente las **3 imágenes** correspondientes a la categoría solicitada.
+   * Presiona **Verificar**.
+4. Presiona **Iniciar sesión**.
+
+### Crear Cuenta (Registro de Estudiantes)
+Si eres estudiante y aún no tienes cuenta, puedes registrarte directamente desde el login:
+1. En la pantalla de login, haz clic en **Crear cuenta**.
+2. Completa los campos del modal con validación en tiempo real:
+   * **Cédula:** 10 dígitos ecuatorianos válidos (verificación mediante algoritmo Módulo 10).
+   * **Nombres y Apellidos:** Solo letras y espacios.
+   * **Correo Institucional:** Debe finalizar en `@yavirac.edu.ec`.
+   * **Carrera y Nivel:** Selecciona una de las **5 carreras oficiales** y tu semestre actual (niveles del 1 al 6).
+   * **Contraseña:** Debe cumplir los indicadores visuales en chips (6 a 12 caracteres, al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial).
+3. Presiona el botón de registro para crear el usuario en PostgreSQL.
+
+### Recuperación de Contraseña (Wizard de 4 Pasos)
+Si olvidaste tu contraseña, puedes restablecerla desde el login:
+1. Haz clic en **¿Olvidaste tu contraseña?**.
+2. **Paso 1 (Verificación de Correo):** Ingresa tu correo institucional `@yavirac.edu.ec`. El sistema verifica que la cuenta exista en PostgreSQL.
+3. **Paso 2 (Código Temporal):** Ingresa el código de seguridad simulado de 6 dígitos mostrado en pantalla.
+4. **Paso 3 (Nueva Contraseña):** Ingresa tu nueva contraseña cumpliendo las 5 reglas de seguridad (chips de validación) y confírmala. El sistema la encripta con `bcryptjs` y la actualiza vía `/api/auth/password-reset`.
+5. **Paso 4 (Confirmación):** Visualiza el mensaje de éxito y presiona **Volver al Login** (se autocompletarán tus datos para ingresar).
+
+---
+
+##  3. Flujo y Operaciones del Estudiante
+
+Al ingresar con una cuenta de estudiante (`STUDENT`), accederás a los módulos académicos:
+
+###  Módulo de Matrícula (Stepper de 4 Pasos)
+1. Ingresa al módulo **Matrículas** desde el menú principal.
+2. **Paso 1 (Términos y Condiciones):** Revisa las condiciones del período académico y presiona **Siguiente**.
+3. **Paso 2 (Selección de Asignaturas):** El sistema lista las materias habilitadas según tu nivel actual. Selecciona las asignaturas a cursar.
+4. **Paso 3 (Carga de Documentación):** Adjunta en formato PDF:
+   * **Formulario del SIGA** firmado.
+   * **Certificado de No Adeudar**.
+5. **Paso 4 (Confirmación):** Revisa el resumen y presiona **Completar Solicitud**. El trámite pasará a estado `SUBMITTED` (Recibido).
+
+###  Módulo de Prácticas Pre-Profesionales
+Permite gestionar el avance de las 400 horas de prácticas:
+1. Ingresa a la sección **Prácticas**.
+   * *Nota:* Si aún no tienes un proyecto de prácticas asignado, el sistema mostrará una tarjeta informativa indicando que contactes con coordinación académica.
+2. **Registro de Bitácoras:**
+   * En la pestaña **Bitácora**, ingresa la descripción de la actividad, las horas realizadas y la fecha.
+   * Presiona **Registrar Actividad** para enviarla a revisión de tu tutor docente.
+3. **Carpeta Digital de Fase Práctica (Formatos F1–F8):**
+   * En la pestaña **Fase Práctica**, completa los formatos oficiales: Acta de Compromiso (F1), Currículo (F2), Plan Marco de Formación (F3), Plan de Rotación (F4), Control de Asistencia (F5) y Evaluaciones (F7/F8).
+   * Guarda el progreso y utiliza la vista de impresión cuando requieras generar el documento.
+
+###  Módulo de Inglés (Yavirac English Center - YEC)
+La suficiencia en inglés es un requisito transversal verificado en la tabla `suficiencia_ingles`:
+1. Ingresa a la sección **Inglés**.
+2. Selecciona una de las dos opciones iniciales:
+   * **Iniciar desde el Primer Nivel (A1.1):** Asigna directamente el nivel `A1.1` para tomar los cupos regulares.
+   * **Dar Prueba de Ubicación:** Abre el formulario multipaso para agendar tu examen presencial (sede, datos personales, carrera, semestre, fecha y franja horaria) y genera un comprobante de inscripción imprimible con código QR simulado.
+
+###  Módulo de Titulación
+Permite registrar y dar seguimiento a la propuesta de proyecto de grado (`expedientes_titulacion`), incluyendo el tema de grado y el enlace al anteproyecto para revisión del docente director.
+
+---
+
+## 🏫 4. Flujo del Docente, Coordinador y Secretaria
+
+El personal académico y administrativo revisa las solicitudes de los estudiantes desde el panel de **Administración**:
+
+1. **Revisión de Matrículas:**
+   * Visualiza los trámites por etapa (`SUBMITTED` -> `OFFICE_1` -> `OFFICE_2` -> `LEGALIZED`).
+   * Al seleccionar un estudiante, el panel lateral muestra los PDFs adjuntos (SIGA y No Adeudar) y el **estado automático de suficiencia de inglés** (`Aprobado` en verde o `Pendiente` en rojo, consultado desde `suficiencia_ingles`).
+   * Puedes **aprobar** el avance de etapa o **devolver con observaciones** para que el estudiante corrija sus documentos.
+2. **Auditoría de Prácticas y Titulación:**
+   * En la pestaña de **Prácticas**, revisa las horas de bitácora y los formatos F1–F8 para validar las horas acumuladas.
+   * En **Titulación**, revisa el tema y el anteproyecto para aprobar la propuesta.
+   * **Privacidad por Tutor (`TEACHER`):** Los docentes visualizan únicamente los proyectos de prácticas y expedientes de titulación en los que figuran asignados como `tutor_docente_id` o `director_docente_id`.
+
+---
+
+## ⚙️ 5. Flujo del Administrador General
+
+El panel de administración incluye un CRUD completo *inline* para la gestión de cuentas del instituto:
+
+1. **Gestión de Usuarios (Listado):**
+   * Busca usuarios en tiempo real por nombre o correo, consulta su rol y estado, edita sus datos o elimínalos de forma segura en cascada (`/api/auth/delete-user`).
+2. **Registrar / Editar Usuario:**
+   * Permite crear o actualizar cuentas con los roles: **Estudiante** (`STUDENT`), **Docente** (`TEACHER`), **Secretaria** y **Coordinador**.
+   * Valida en tiempo real la cédula (Módulo 10), nombres/apellidos, correo institucional `@yavirac.edu.ec` y contraseña segura.
+   * Para cuentas de **Estudiante** o **Docente**, asocia obligatoriamente una de las **5 carreras oficiales** del instituto:
+     1. Desarrollo de Software
+     2. Guía Nacional de Turismo
+     3. Arte Culinario Ecuatoriano
+     4. Marketing Digital
+     5. Diseño de Modas
